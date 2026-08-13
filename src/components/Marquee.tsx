@@ -84,6 +84,15 @@ export default function Marquee() {
           margin-right: 12px;
           letter-spacing: 0.5px;
         }
+        @media (max-width: 1024px) {
+          @keyframes marquee-mobile {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-33.33%, 0, 0); }
+          }
+          .marquee-track {
+            animation: marquee-mobile 20s linear infinite;
+          }
+        }
       `}</style>
 
       <div className="marquee-wrapper">

@@ -5,6 +5,7 @@ import './globals.css';
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import ConsultationModal from '../components/ConsultationModal';
 import ScrollToTop from '../components/ScrollToTop';
+import Chatbot from '../components/Chatbot';
 import { headers } from 'next/headers';
 import { getSiteSettings } from '../lib/dataFetcher';
 import { testimonialsData } from '../data/testimonials';
@@ -331,6 +332,7 @@ export default async function RootLayout({
             {children}
             <ConsultationModal />
             <ScrollToTop />
+            <Chatbot />
             <SpeedInsights />
           </>
         )}
