@@ -1,279 +1,225 @@
-'use client';
+"use client";
 
-import React, { useState, useRef, useEffect } from 'react';
-import SpecularButton from './ui/SpecularButton';
+// src/components/Chatbot.tsx
+// Floating chat widget for Yantra Legal.
+// Self-contained: no Tailwind or external CSS required (styles are scoped below).
+// Usage: import Chatbot from "@/components/Chatbot" and render it once in your root layout.
 
-interface Message {
-  sender: 'user' | 'bot';
-  text: string;
-}
+import { useEffect, useRef, useState } from "react";
 
-const SUGGESTIONS = [
-  'Do I need a lawyer to apply for a visa?',
-  'What is the difference between a migration agent and a solicitor?',
-  'Do you handle Partner Visas?',
-  'What is the Administrative Review Tribunal (ART)?'
+type Msg = { role: "user" | "assistant"; content: string };
+
+const GREETING =
+  "Namaste 👋 I'm Yantra Legal's assistant. I can answer general questions about Australian visas, appeals, and family law — in English, Nepali, or Hindi. How can I help?";
+
+// Two-level menu: top-level chips, some expand to a second level. Never deeper.
+const TOP_CHIPS: { label: string; children?: string[]; prompt?: string; href?: string }[] = [
+  {
+    label: "Visa options",
+    children: [
+      "Partner visas",
+      "Skilled migration",
+      "Employer sponsored visas",
+      "Parent & child visas",
+      "Visitor visas",
+    ],
+  },
+  {
+    label: "Visa refused or cancelled",
+    children: ["My visa was refused", "My visa was cancelled", "ART appeals", "Judicial review"],
+  },
+  { label: "Divorce & family law", prompt: "How can you help with divorce and family law?" },
+  { label: "Fees & consultations", prompt: "How much does a consultation cost and how do I book?" },
+  { label: "Book a consultation", href: "/contact" },
 ];
 
-export default function Chatbot() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      sender: 'bot',
-      text: "Hello! Welcome to Yantra Legal. I am your assistant here to help answer questions using information across our site.\n\nAsk me about visa types, migration assistance, or legal representation."
-    }
-  ]);
-  const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+const CHIP_PROMPTS: Record<string, string> = {
+  "Partner visas": "What partner visa options are available?",
+  "Skilled migration": "How does skilled migration to Australia work?",
+  "Employer sponsored visas": "How do employer sponsored visas work?",
+  "Parent & child visas": "What visa options exist for parents and children?",
+  "Visitor visas": "What should I know about visitor visas?",
+  "My visa was refused": "My visa was refused. What are my options?",
+  "My visa was cancelled": "My visa was cancelled. What can I do?",
+  "ART appeals": "How do ART appeals work?",
+  "Judicial review": "What is judicial review of a migration decision?",
+};
 
-  const chatEndRef = useRef<HTMLDivElement>(null);
+export default function Chatbot() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Msg[]>([{ role: "assistant", content: GREETING }]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null); // which top chip is expanded
+  const [chipsVisible, setChipsVisible] = useState(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isOpen]);
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, loading, open]);
 
-  const handleSend = async (textToSend: string) => {
-    if (!textToSend.trim()) return;
-
-    const userMsg = textToSend.trim();
-    setMessages((prev) => [...prev, { sender: 'user', text: userMsg }]);
-    setInput('');
-    setIsLoading(true);
-
+  async function send(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || loading) return;
+    setChipsVisible(false);
+    setExpanded(null);
+    setInput("");
+    const next: Msg[] = [...messages, { role: "user", content: trimmed }];
+    setMessages(next);
+    setLoading(true);
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ message: userMsg }),
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next }),
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to get answer');
-      }
-
-      const data = await response.json();
-      setMessages((prev) => [...prev, { sender: 'bot', text: data.reply }]);
-    } catch (error) {
-      console.error('Chatbot error:', error);
-      setMessages((prev) => [
-        ...prev,
+      const data = await res.json();
+      setMessages((m) => [
+        ...m,
         {
-          sender: 'bot',
-          text: "I'm sorry, I encountered an error while processing your request. Please try again or [contact our office](/contact) directly."
-        }
+          role: "assistant",
+          content:
+            data.reply ??
+            "Sorry, I couldn't process that. Please try again or email info@yantralegal.com.au.",
+        },
+      ]);
+    } catch {
+      setMessages((m) => [
+        ...m,
+        {
+          role: "assistant",
+          content: "Sorry, I'm having connection trouble. Please try again in a moment.",
+        },
       ]);
     } finally {
-      setIsLoading(false);
+      setLoading(false);
+      setChipsVisible(true);
     }
-  };
+  }
 
-  // Safe and simple custom parser to render text with Markdown links [Label](/path)
-  const renderMessageText = (text: string) => {
-    const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
-    const parts = [];
-    let lastIndex = 0;
-    let match;
+  function onChip(chip: (typeof TOP_CHIPS)[number]) {
+    if (chip.href) {
+      window.location.href = chip.href;
+      return;
+    }
+    if (chip.children) {
+      setExpanded(expanded === chip.label ? null : chip.label);
+      return;
+    }
+    if (chip.prompt) send(chip.prompt);
+  }
 
-    while ((match = linkRegex.exec(text)) !== null) {
-      // Add text preceding the link
-      if (match.index > lastIndex) {
-        parts.push(text.substring(lastIndex, match.index));
-      }
-
-      const linkLabel = match[1];
-      const linkUrl = match[2];
-
-      parts.push(
-        <a
-          key={match.index}
-          href={linkUrl}
-          style={{
-            color: 'var(--clr-yellow)',
-            textDecoration: 'underline',
-            fontWeight: 600,
-          }}
-          target={linkUrl.startsWith('http') ? '_blank' : undefined}
-          rel={linkUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-        >
-          {linkLabel}
+  // Render assistant text with clickable links for "Read more: <url>" lines
+  function renderContent(text: string) {
+    const parts = text.split(/(https?:\/\/[^\s]+|\/[a-z0-9\-\/]+(?=[\s.,)]|$))/gi);
+    return parts.map((p, i) =>
+      /^(https?:\/\/|\/[a-z])/i.test(p) ? (
+        <a key={i} href={p} className="yl-link">
+          {p.replace(/^https?:\/\/(localhost:\d+)?/, "") || p}
         </a>
-      );
-
-      lastIndex = linkRegex.lastIndex;
-    }
-
-    if (lastIndex < text.length) {
-      parts.push(text.substring(lastIndex));
-    }
-
-    return parts.length > 0 ? (
-      <div style={{ whiteSpace: 'pre-wrap' }}>
-        {parts.map((part, idx) => (
-          <React.Fragment key={idx}>{part}</React.Fragment>
-        ))}
-      </div>
-    ) : (
-      <span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>
+      ) : (
+        <span key={i}>{p}</span>
+      )
     );
-  };
+  }
 
   return (
     <>
-      <style>{`
-        .mindblowing-chat-btn {
-          position: fixed;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 1000;
-          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-          font-family: var(--font-sans);
-          letter-spacing: 0.5px;
-          text-transform: none;
-        }
-        .mindblowing-chat-btn:hover {
-          transform: translateX(-50%) translateY(-3px) scale(1.05);
-        }
-        .mindblowing-chat-btn:active {
-          transform: translateX(-50%) translateY(1px) scale(0.97);
-        }
-      `}</style>
+      <style>{css}</style>
 
-      {/* Floating Action Button */}
-      <SpecularButton
-        onClick={() => setIsOpen(!isOpen)}
-        size="lg"
-        radius={28}
-        tint="#dfad3e"
-        tintOpacity={0.15}
-        textColor="#dfad3e"
-        lineColor="#dfad3e"
-        baseColor="#061912"
-        intensity={2.0}
-        shineSize={12}
-        shineFade={45}
-        thickness={2.2}
-        speed={0.4}
-        followMouse={true}
-        proximity={300}
-        autoAnimate={true}
-        className="mindblowing-chat-btn"
-        style={{
-          bottom: isOpen ? '20px' : '30px',
-          backgroundColor: '#061912',
-          boxShadow: '0 8px 32px rgba(6, 25, 18, 0.6), 0 0 0 1px rgba(223, 173, 62, 0.1)',
-        }}
+      {/* Launcher button */}
+      <button
+        aria-label={open ? "Close chat" : "Chat with Yantra Legal"}
+        className={`yl-launcher ${open ? "yl-launcher-open" : ""}`}
+        onClick={() => setOpen(!open)}
       >
-        {isOpen ? (
-          <>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px' }}>
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-            <span>Close</span>
-          </>
+        {open ? (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
         ) : (
           <>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ marginRight: '6px', color: 'var(--clr-yellow)' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2c-.1 3.9-3.1 7-7 7.1 3.9.1 7 3.1 7.1 7 .1-3.9 3.1-7 7-7.1-3.9-.1-7-3.1-7.1-7zm-8 14c-.1 1.9-1.5 3.5-3.5 3.5 1.9.1 3.5 1.5 3.5 3.5.1-1.9 1.5-3.5 3.5-3.5-1.9-.1-3.5-1.5-3.5-3.5zm15-2c0 1 .8 1.8 1.8 1.8-1 0-1.8.8-1.8 1.8 0-1-.8-1.8-1.8-1.8 1 0 1.8-.8 1.8-1.8z" />
             </svg>
-            <span>Chat Here !</span>
+            <span style={{ fontWeight: 600, fontSize: "14px", fontFamily: "system-ui, sans-serif" }}>Chat With Us</span>
           </>
         )}
-      </SpecularButton>
+      </button>
 
-      {/* Chat Window */}
-      {isOpen && (
-        <div style={chatWindowStyle}>
-          {/* Header */}
-          <div style={headerStyle}>
+      {/* Panel */}
+      {open && (
+        <div className="yl-panel" role="dialog" aria-label="Yantra Legal chat assistant">
+          <header className="yl-header">
             <div>
-              <h3 style={titleStyle}>Yantra Legal Assistant</h3>
-              <p style={subtitleStyle}>Online Site Helper</p>
+              <div className="yl-header-title">Yantra Legal Assistant</div>
+              <div className="yl-header-sub">General information only — not legal advice</div>
             </div>
-            <button onClick={() => setIsOpen(false)} style={closeButtonStyle}>
-              ✕
-            </button>
-          </div>
+          </header>
 
-          {/* Messages List */}
-          <div style={messagesListStyle}>
-            {messages.map((msg, idx) => (
-              <div
-                key={idx}
-                style={{
-                  ...messageContainerStyle,
-                  justifyContent: msg.sender === 'user' ? 'flex-end' : 'flex-start',
-                }}
-              >
-                <div
-                  style={{
-                    ...messageBubbleStyle,
-                    backgroundColor: msg.sender === 'user' ? 'var(--clr-yellow)' : 'rgba(255, 255, 255, 0.06)',
-                    color: msg.sender === 'user' ? '#061912' : '#ffffff',
-                    border: msg.sender === 'user' ? 'none' : '1px solid var(--clr-border)',
-                  }}
-                >
-                  {renderMessageText(msg.text)}
+          <div className="yl-scroll" ref={scrollRef}>
+            {messages.map((m, i) => (
+              <div key={i} className={m.role === "user" ? "yl-row yl-row-user" : "yl-row"}>
+                <div className={m.role === "user" ? "yl-bubble yl-bubble-user" : "yl-bubble"}>
+                  {m.role === "assistant" ? renderContent(m.content) : m.content}
                 </div>
               </div>
             ))}
-            {isLoading && (
-              <div style={{ ...messageContainerStyle, justifyContent: 'flex-start' }}>
-                <div style={typingBubbleStyle}>
-                  <span style={dotStyle}></span>
-                  <span style={{ ...dotStyle, animationDelay: '0.2s' }}></span>
-                  <span style={{ ...dotStyle, animationDelay: '0.4s' }}></span>
+
+            {loading && (
+              <div className="yl-row">
+                <div className="yl-bubble yl-typing">
+                  <span /><span /><span />
                 </div>
               </div>
             )}
-            <div ref={chatEndRef} />
+
+            {/* Quick chips */}
+            {chipsVisible && !loading && (
+              <div className="yl-chips">
+                {(expanded
+                  ? TOP_CHIPS.find((c) => c.label === expanded)?.children ?? []
+                  : TOP_CHIPS.map((c) => c.label)
+                ).map((label) => {
+                  const top = TOP_CHIPS.find((c) => c.label === label);
+                  return (
+                    <button
+                      key={label}
+                      className="yl-chip"
+                      onClick={() => (top ? onChip(top) : send(CHIP_PROMPTS[label] ?? label))}
+                    >
+                      {label}
+                      {top?.children && <span className="yl-chip-caret">›</span>}
+                    </button>
+                  );
+                })}
+                {expanded && (
+                  <button className="yl-chip yl-chip-back" onClick={() => setExpanded(null)}>
+                    ‹ Back
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Suggestions */}
-          {messages.length === 1 && (
-            <div style={suggestionsContainerStyle}>
-              <p style={suggestionsTitleStyle}>Suggested Questions:</p>
-              <div style={suggestionsListStyle}>
-                {SUGGESTIONS.map((s, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSend(s)}
-                    style={suggestionItemStyle}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Input Box */}
           <form
+            className="yl-inputbar"
             onSubmit={(e) => {
               e.preventDefault();
-              handleSend(input);
+              send(input);
             }}
-            style={inputFormStyle}
           >
             <input
-              type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask a question..."
-              style={inputStyle}
-              disabled={isLoading}
+              placeholder="Type your question…"
+              aria-label="Type your question"
+              maxLength={1000}
             />
-            <button
-              type="submit"
-              disabled={isLoading || !input.trim()}
-              style={{
-                ...sendButtonStyle,
-                opacity: input.trim() ? 1 : 0.5,
-              }}
-            >
-              Send
+            <button type="submit" disabled={loading || !input.trim()} aria-label="Send">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" />
+              </svg>
             </button>
           </form>
         </div>
@@ -282,178 +228,221 @@ export default function Chatbot() {
   );
 }
 
-// Styling definitions
-const floatingButtonStyle: React.CSSProperties = {
-  position: 'fixed',
-  left: '50%',
-  transform: 'translateX(-50%)',
-  height: '56px',
-  borderRadius: '28px',
-  backgroundColor: 'var(--clr-yellow)',
-  color: '#061912',
-  border: 'none',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '8px',
-  padding: '0 24px',
-  cursor: 'pointer',
-  zIndex: 1000,
-  boxShadow: '0 4px 24px rgba(0, 0, 0, 0.4), 0 0 0 4px rgba(223, 173, 62, 0.25)',
-  transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-  fontWeight: 600,
-  fontSize: '0.92rem',
-  fontFamily: 'Inter, system-ui, sans-serif',
-  whiteSpace: 'nowrap',
-};
-
-const chatWindowStyle: React.CSSProperties = {
-  position: 'fixed',
-  bottom: '100px',
-  left: '50%',
-  transform: 'translateX(-50%)',
-  width: 'calc(100vw - 60px)',
-  maxWidth: '380px',
-  maxHeight: '600px',
-  height: 'calc(100vh - 140px)',
-  backgroundColor: 'rgba(6, 25, 18, 0.95)',
-  border: '1px solid rgba(223, 173, 62, 0.3)',
-  borderRadius: '16px',
-  display: 'flex',
-  flexDirection: 'column',
-  zIndex: 1000,
-  backdropFilter: 'blur(12px)',
-  boxShadow: '0 12px 40px rgba(0, 0, 0, 0.5)',
-  overflow: 'hidden',
-};
-
-const headerStyle: React.CSSProperties = {
-  padding: '16px 20px',
-  borderBottom: '1px solid var(--clr-border)',
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  backgroundColor: 'rgba(11, 43, 32, 0.6)',
-};
-
-const titleStyle: React.CSSProperties = {
-  fontSize: '1rem',
-  fontWeight: 700,
-  color: 'var(--clr-yellow)',
-  fontFamily: 'var(--font-serif)',
-  margin: 0,
-};
-
-const subtitleStyle: React.CSSProperties = {
-  fontSize: '0.75rem',
-  color: 'var(--clr-text-muted)',
-  margin: 0,
-};
-
-const closeButtonStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  color: 'var(--clr-text-muted)',
-  fontSize: '1.1rem',
-  cursor: 'pointer',
-};
-
-const messagesListStyle: React.CSSProperties = {
-  flex: 1,
-  padding: '20px',
-  overflowY: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '16px',
-};
-
-const messageContainerStyle: React.CSSProperties = {
-  display: 'flex',
-  width: '100%',
-};
-
-const messageBubbleStyle: React.CSSProperties = {
-  maxWidth: '85%',
-  padding: '12px 16px',
-  borderRadius: '12px',
-  fontSize: '0.9rem',
-  lineHeight: '1.45',
-};
-
-const typingBubbleStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '4px',
-  padding: '12px 16px',
-  borderRadius: '12px',
-  backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  border: '1px solid var(--clr-border)',
-};
-
-const dotStyle: React.CSSProperties = {
-  width: '6px',
-  height: '6px',
-  borderRadius: '50%',
-  backgroundColor: 'var(--clr-yellow)',
-  display: 'inline-block',
-  animation: 'chatbot-bounce 1.4s infinite ease-in-out both',
-};
-
-const suggestionsContainerStyle: React.CSSProperties = {
-  padding: '0 20px 16px',
-};
-
-const suggestionsTitleStyle: React.CSSProperties = {
-  fontSize: '0.78rem',
-  color: 'var(--clr-text-muted)',
-  marginBottom: '8px',
-  fontWeight: 600,
-};
-
-const suggestionsListStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '6px',
-};
-
-const suggestionItemStyle: React.CSSProperties = {
-  background: 'rgba(255, 255, 255, 0.04)',
-  border: '1px solid var(--clr-border)',
-  borderRadius: '8px',
-  padding: '8px 12px',
-  fontSize: '0.8rem',
-  textAlign: 'left',
-  color: '#ffffff',
-  cursor: 'pointer',
-  transition: 'all 0.2s ease',
-};
-
-const inputFormStyle: React.CSSProperties = {
-  padding: '16px 20px',
-  borderTop: '1px solid var(--clr-border)',
-  display: 'flex',
-  gap: '10px',
-  backgroundColor: 'rgba(11, 43, 32, 0.4)',
-};
-
-const inputStyle: React.CSSProperties = {
-  flex: 1,
-  padding: '10px 14px',
-  borderRadius: '8px',
-  border: '1px solid var(--clr-border)',
-  backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  color: '#ffffff',
-  fontSize: '0.9rem',
-  outline: 'none',
-};
-
-const sendButtonStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  borderRadius: '8px',
-  backgroundColor: 'var(--clr-yellow)',
-  color: '#061912',
-  border: 'none',
-  fontWeight: 600,
-  fontSize: '0.9rem',
-  cursor: 'pointer',
-};
+const css = `
+.yl-launcher {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  height: 48px;
+  border-radius: 24px;
+  border: 1.5px solid #cdbf9a;
+  cursor: pointer;
+  background: linear-gradient(135deg, #ffffff 0%, #fbf9f3 100%);
+  color: #8a6d2f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  box-shadow: 0 8px 30px rgba(138, 109, 47, 0.15), 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.yl-launcher-open {
+  width: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+.yl-launcher:hover {
+  transform: scale(1.08) translateY(-2px);
+  box-shadow: 0 12px 35px rgba(138, 109, 47, 0.25);
+  border-color: #8a6d2f;
+  color: #122a44;
+}
+.yl-launcher:active {
+  transform: scale(0.96) translateY(0);
+}
+.yl-panel {
+  position: fixed;
+  bottom: 94px;
+  right: 24px;
+  z-index: 9999;
+  width: min(380px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 120px));
+  background: #fdfcf9;
+  border: 1px solid #e4dfd3;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 12px 48px rgba(18, 42, 68, 0.22);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.yl-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #122a44;
+  color: #fdfcf9;
+}
+.yl-header-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #e8d5a3;
+  color: #122a44;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: .5px;
+}
+.yl-header-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.yl-header-sub {
+  font-size: 11px;
+  color: #b9c4d4;
+  font-family: system-ui, sans-serif;
+}
+.yl-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.yl-row {
+  display: flex;
+}
+.yl-row-user {
+  justify-content: flex-end;
+}
+.yl-bubble {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  background: #f0ece1;
+  color: #2a2a26;
+  border-bottom-left-radius: 4px;
+  white-space: pre-wrap;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.yl-bubble-user {
+  background: #122a44;
+  color: #fdfcf9;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 4px;
+}
+.yl-link {
+  color: #8a6d2f;
+  text-decoration: underline;
+  word-break: break-all;
+}
+.yl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.yl-chip {
+  border: 1px solid #cdbf9a;
+  background: #fdfcf9;
+  color: #122a44;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: system-ui, sans-serif;
+  transition: background .12s ease;
+}
+.yl-chip:hover {
+  background: #f3edda;
+}
+.yl-chip-caret {
+  margin-left: 6px;
+  color: #8a6d2f;
+}
+.yl-chip-back {
+  border-style: dashed;
+  color: #6b6b64;
+}
+.yl-typing {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 14px;
+}
+.yl-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8a6d2f;
+  animation: ylb 1.1s infinite;
+}
+.yl-typing span:nth-child(2) {
+  animation-delay: .18s;
+}
+.yl-typing span:nth-child(3) {
+  animation-delay: .36s;
+}
+@keyframes ylb {
+  0%, 60%, 100% {
+    opacity: .25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.yl-inputbar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #e4dfd3;
+  background: #fdfcf9;
+}
+.yl-inputbar input {
+  flex: 1;
+  border: 1px solid #d5cfbf;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  background: #fff;
+  font-family: system-ui, sans-serif;
+  color: #2a2a26;
+}
+.yl-inputbar input:focus {
+  border-color: #8a6d2f;
+}
+.yl-inputbar button {
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 10px;
+  background: #122a44;
+  color: #e8d5a3;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.yl-inputbar button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+@media (max-width: 480px) {
+  .yl-panel {
+    right: 16px;
+    bottom: 88px;
+  }
+}
+`;

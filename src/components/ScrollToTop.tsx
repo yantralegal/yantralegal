@@ -53,7 +53,7 @@ export default function ScrollToTop() {
 
 const buttonStyle: React.CSSProperties = {
   position: 'fixed',
-  bottom: '30px',
+  bottom: '96px',
   right: '30px',
   width: '44px',
   height: '44px',
