@@ -2,7 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Icon } from '@iconify/react';
+import {
+  FacebookIcon,
+  XIcon,
+  LinkedInIcon,
+  TikTokIcon,
+  InstagramIcon,
+  ScalesIcon,
+} from './icons/InlineIcons';
 import RevealingPhone from './RevealingPhone';
 
 export default function Footer() {
@@ -142,19 +149,19 @@ export default function Footer() {
             {/* Social Icons row */}
             <div className="footer-social-row">
               <a href="https://www.facebook.com/yantralegal" target="_blank" rel="noopener noreferrer" className="footer-social-badge" aria-label="Facebook">
-                <Icon icon="ri:facebook-fill" width="18" height="18" />
+                <FacebookIcon size={18} />
               </a>
               <a href="https://x.com/YantraLegal" target="_blank" rel="noopener noreferrer" className="footer-social-badge" aria-label="X (formerly Twitter)">
-                <Icon icon="ri:twitter-x-fill" width="16" height="16" />
+                <XIcon size={16} />
               </a>
               <a href="https://www.linkedin.com/company/yantra-legal" target="_blank" rel="noopener noreferrer" className="footer-social-badge" aria-label="LinkedIn">
-                <Icon icon="ri:linkedin-fill" width="18" height="18" />
+                <LinkedInIcon size={18} />
               </a>
               <a href="https://www.tiktok.com/@yantralegal" target="_blank" rel="noopener noreferrer" className="footer-social-badge" aria-label="TikTok">
-                <Icon icon="ri:tiktok-fill" width="16" height="16" />
+                <TikTokIcon size={16} />
               </a>
               <a href="https://www.instagram.com/yantralegal" target="_blank" rel="noopener noreferrer" className="footer-social-badge" aria-label="Instagram">
-                <Icon icon="ri:instagram-fill" width="18" height="18" />
+                <InstagramIcon size={18} />
               </a>
             </div>
           </div>
@@ -195,7 +202,7 @@ export default function Footer() {
               letterSpacing: '0.3px',
               marginTop: '4px'
             }}>
-              <Icon icon="ri:scales-3-line" width="14" height="14" />
+              <ScalesIcon size={14} />
               <span>Liability limited by a scheme approved under Professional Standards Legislation.</span>
             </div>
           </div>

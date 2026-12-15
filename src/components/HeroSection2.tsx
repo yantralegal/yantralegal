@@ -8,7 +8,13 @@ import Marquee from './Marquee';
 import HeroHeading from './HeroHeading';
 import { TypingAnimation } from './ui/typing-animation';
 import { Highlighter } from './ui/highlighter';
-import { Icon } from '@iconify/react';
+import {
+  FacebookIcon,
+  XIcon,
+  LinkedInIcon,
+  TikTokIcon,
+  InstagramIcon,
+} from './icons/InlineIcons';
 
 export default function HeroSection2() {
   const handleConsultationClick = (e: React.MouseEvent) => {
@@ -80,19 +86,19 @@ export default function HeroSection2() {
       {/* Floating Social Media Icons on the Right Edge */}
       <div className="hero-floating-socials">
         <a href="https://www.facebook.com/yantralegal" target="_blank" rel="noopener noreferrer" className="hero-social-float-icon" aria-label="Facebook">
-          <Icon icon="ri:facebook-fill" width="22" height="22" />
+          <FacebookIcon size={22} />
         </a>
         <a href="https://x.com/YantraLegal" target="_blank" rel="noopener noreferrer" className="hero-social-float-icon" aria-label="X (Twitter)">
-          <Icon icon="ri:twitter-x-fill" width="20" height="20" />
+          <XIcon size={20} />
         </a>
         <a href="https://www.linkedin.com/company/yantra-legal" target="_blank" rel="noopener noreferrer" className="hero-social-float-icon" aria-label="LinkedIn">
-          <Icon icon="ri:linkedin-fill" width="22" height="22" />
+          <LinkedInIcon size={22} />
         </a>
         <a href="https://www.tiktok.com/@yantralegal" target="_blank" rel="noopener noreferrer" className="hero-social-float-icon" aria-label="TikTok">
-          <Icon icon="ri:tiktok-fill" width="20" height="20" />
+          <TikTokIcon size={20} />
         </a>
         <a href="https://www.instagram.com/yantralegal" target="_blank" rel="noopener noreferrer" className="hero-social-float-icon" aria-label="Instagram">
-          <Icon icon="ri:instagram-fill" width="22" height="22" />
+          <InstagramIcon size={22} />
         </a>
       </div>
 

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import StarBorder from './ui/StarBorder';
 import RevealingPhone from './RevealingPhone';
-import { Icon } from '@iconify/react';
+import { MapPinIcon, PhoneIcon, LaptopIcon } from './icons/InlineIcons';
 
 export default function ContactSection() {
   const [form, setForm] = useState({
@@ -131,7 +131,7 @@ export default function ContactSection() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div>
                 <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#061912', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Icon icon="lucide:map-pin" style={{ color: '#dfad3e', fontSize: '1.05rem' }} /> Sydney-Based
+                  <MapPinIcon size="1.05rem" color="#dfad3e" /> Sydney-Based
                 </h4>
                 <p style={{ margin: '4px 0 0 26px', fontSize: '0.84rem', color: 'rgba(6, 25, 18, 0.7)', lineHeight: '1.45' }}>
                   Serving clients nationwide with custom legal representation.
@@ -139,7 +139,7 @@ export default function ContactSection() {
               </div>
               <div>
                 <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#061912', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Icon icon="lucide:phone" style={{ color: '#dfad3e', fontSize: '1.05rem' }} /> Australia-Wide
+                  <PhoneIcon size="1.05rem" color="#dfad3e" /> Australia-Wide
                 </h4>
                 <p style={{ margin: '4px 0 0 26px', fontSize: '0.84rem', color: 'rgba(6, 25, 18, 0.7)', lineHeight: '1.45' }}>
                   Specialising in Immigration Law & Family Law cases.
@@ -147,7 +147,7 @@ export default function ContactSection() {
               </div>
               <div>
                 <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#061912', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Icon icon="lucide:laptop" style={{ color: '#dfad3e', fontSize: '1.05rem' }} /> Flexible Consultations
+                  <LaptopIcon size="1.05rem" color="#dfad3e" /> Flexible Consultations
                 </h4>
                 <p style={{ margin: '4px 0 0 26px', fontSize: '0.84rem', color: 'rgba(6, 25, 18, 0.7)', lineHeight: '1.45' }}>
                   Available via Telephone, Video Conference, or In-Person.

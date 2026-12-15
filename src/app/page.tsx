@@ -1,4 +1,6 @@
 import React from 'react';
+import { getSiteSettings } from '@/lib/dataFetcher';
+import WhatsAppCTA from '../components/WhatsAppCTA';
 import ScrollObserver from '../components/ScrollObserver';
 import HeroSection2 from '../components/HeroSection2';
 import IntroductionSection from '../components/IntroductionSection';
@@ -12,7 +14,9 @@ import AffiliationsSection from '../components/AffiliationsSection';
 import ContactSection from '../components/ContactSection';
 import Footer from '../components/Footer';
 
-export default function Home() {
+export default async function Home() {
+  const settings = await getSiteSettings();
+
   return (
     <main>
       <ScrollObserver />
@@ -28,6 +32,7 @@ export default function Home() {
       <FAQSection />
       <ContactSection />
       <Footer />
+      <WhatsAppCTA phone={settings.whatsapp} />
     </main>
   );
 }

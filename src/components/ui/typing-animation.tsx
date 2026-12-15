@@ -31,10 +31,19 @@ export function TypingAnimation({
   blinkCursor = true,
   cursorStyle = "line",
 }: TypingAnimationProps) {
-  const [displayedText, setDisplayedText] = useState<string>("")
+  // Seed the first word so the text is never blank before JS hydrates / between
+  // cycles on the very first paint. Only for the multi-word case (e.g. the hero
+  // rotation); single-word usage keeps the type-in-from-empty behaviour.
+  const seedWord = words && words.length > 1 ? words[0] : ""
+
+  const [displayedText, setDisplayedText] = useState<string>(seedWord)
   const [currentWordIndex, setCurrentWordIndex] = useState(0)
-  const [currentCharIndex, setCurrentCharIndex] = useState(0)
-  const [phase, setPhase] = useState<"typing" | "pause" | "deleting">("typing")
+  const [currentCharIndex, setCurrentCharIndex] = useState(
+    Array.from(seedWord).length
+  )
+  const [phase, setPhase] = useState<"typing" | "pause" | "deleting">(
+    seedWord ? "pause" : "typing"
+  )
 
   const wordsToAnimate = useMemo(
     () => words ?? (children ? [children] : []),
