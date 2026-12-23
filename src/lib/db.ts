@@ -8,18 +8,26 @@ if (!uri) {
 let client: MongoClient;
 let clientPromise: Promise<MongoClient>;
 
+// Fail fast when the DB is unreachable (e.g. a transient Atlas blip) instead of
+// hanging on MongoDB's 30s default. A quick failure lets callers fall back to
+// their static defaults in seconds rather than blocking every page render.
+const mongoOptions = {
+  serverSelectionTimeoutMS: 5000,
+  connectTimeoutMS: 10000,
+};
+
 if (process.env.NODE_ENV === 'development') {
   const globalWithMongo = global as typeof globalThis & {
     _mongoClientPromise?: Promise<MongoClient>;
   };
 
   if (!globalWithMongo._mongoClientPromise) {
-    client = new MongoClient(uri);
+    client = new MongoClient(uri, mongoOptions);
     globalWithMongo._mongoClientPromise = client.connect();
   }
   clientPromise = globalWithMongo._mongoClientPromise;
 } else {
-  client = new MongoClient(uri);
+  client = new MongoClient(uri, mongoOptions);
   clientPromise = client.connect();
 }
 
@@ -40,7 +48,21 @@ export interface Booking {
 }
 
 export async function connectToDatabase(): Promise<{ client: MongoClient; db: Db }> {
-  const connectedClient = await clientPromise;
-  const db = connectedClient.db();
-  return { client: connectedClient, db };
+  try {
+    const connectedClient = await clientPromise;
+    return { client: connectedClient, db: connectedClient.db() };
+  } catch {
+    // The cached connection promise rejected (e.g. a failed cold-start connect).
+    // Recreate it so the next request can recover, instead of being stuck on the
+    // poisoned rejected promise for the entire life of this instance.
+    client = new MongoClient(uri as string, mongoOptions);
+    clientPromise = client.connect();
+    if (process.env.NODE_ENV === 'development') {
+      (global as typeof globalThis & {
+        _mongoClientPromise?: Promise<MongoClient>;
+      })._mongoClientPromise = clientPromise;
+    }
+    const connectedClient = await clientPromise;
+    return { client: connectedClient, db: connectedClient.db() };
+  }
 }

@@ -182,7 +182,12 @@ const DEFAULT_SETTINGS = {
   whatsapp: '61402402120',
   consultationFee: '$150',
   consultationDuration: '30 mins',
-  is_live_on_main: 'false',
+  // Fail OPEN: if the DB is unreachable we fall back to these defaults, and the
+  // site is already launched — so default to "live". Otherwise a transient Mongo
+  // blip would wrongly flip the public site to the "Launching Soon" page (and get
+  // cached for REVALIDATE_SECONDS). The maintenance page is only shown when the DB
+  // is reachable AND explicitly has is_live_on_main !== 'true'.
+  is_live_on_main: 'true',
 };
 
 async function fetchSiteSettings(): Promise<Record<string, string>> {
