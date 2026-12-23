@@ -1,7 +1,14 @@
 import { NextRequest } from 'next/server';
 import { getLegalPages, getBlogPosts, getFaqs, getAboutContent, getSiteSettings } from '@/lib/dataFetcher';
+import { rateLimit, tooManyRequests, getClientIp } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
+
+// Cost/abuse guards for this public, LLM-backed endpoint.
+const CHAT_RATE_LIMIT = 20; // requests
+const CHAT_RATE_WINDOW_MS = 60_000; // per minute, per IP
+const MAX_MESSAGE_CHARS = 2000; // cap a single user message sent to the LLM
+const MAX_MESSAGES = 30; // cap conversation array length
 
 // Gemini is primary, Groq is the fallback. Both use free tiers.
 const GEMINI_MODEL = 'gemini-flash-latest';
@@ -353,6 +360,10 @@ function keywordSearch(
 
 export async function POST(request: NextRequest) {
   try {
+    // Rate limit this public, paid-LLM endpoint (per IP).
+    const rl = rateLimit(`chat:${getClientIp(request)}`, CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS);
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+
     const body = await request.json();
 
     // Accept either { message: string } (old) or { messages: [{role, content}] } (new widget).
@@ -360,10 +371,15 @@ export async function POST(request: NextRequest) {
     if (typeof body?.message === 'string') {
       message = body.message;
     } else if (Array.isArray(body?.messages)) {
-      const lastUser = [...body.messages]
+      const lastUser = [...body.messages.slice(-MAX_MESSAGES)]
         .reverse()
         .find((m: any) => m?.role === 'user' && typeof m?.content === 'string');
       message = lastUser?.content ?? '';
+    }
+
+    // Cap input size so a single request can't drive up token cost.
+    if (message.length > MAX_MESSAGE_CHARS) {
+      message = message.slice(0, MAX_MESSAGE_CHARS);
     }
 
     if (!message.trim()) {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { isAuthorized } from '@/lib/auth';
+import { isAuthorized, hashPassword } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,10 +18,10 @@ export async function POST(request: NextRequest) {
 
     const { db } = await connectToDatabase();
     
-    // Update password in DB
+    // Store the new password hashed (never plaintext)
     await db.collection('admin_credentials').updateOne(
       { key: 'admin_password' },
-      { $set: { password: newPassword.trim() } },
+      { $set: { password: await hashPassword(newPassword.trim()) } },
       { upsert: true }
     );
 

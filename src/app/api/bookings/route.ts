@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { calendar } from '@/lib/googleCalendar';
 import { connectToDatabase, Booking } from '@/lib/db';
+import { rateLimit, tooManyRequests, getClientIp } from '@/lib/rateLimit';
 
 // Helper to construct a Date object for a specific wall-clock time in a target IANA timezone
 function createDateInTimezone(year: number, month: number, day: number, hour: number, minute: number, timeZone: string): Date {
@@ -28,6 +29,9 @@ function createDateInTimezone(year: number, month: number, day: number, hour: nu
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = rateLimit(`bookings:${getClientIp(request)}`, 10, 600_000); // 10 / 10 min
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+
     const body = await request.json();
     const { name, email, phone, matterType, method, description, date, time, duration } = body;
 

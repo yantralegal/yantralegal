@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
+import { rateLimit, tooManyRequests, getClientIp } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = rateLimit(`contact:${getClientIp(request)}`, 5, 600_000); // 5 / 10 min
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+
     const body = await request.json();
     const { name, email, phone, matter_type, preferred_format, description } = body;
 

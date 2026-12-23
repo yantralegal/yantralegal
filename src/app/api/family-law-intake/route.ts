@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import { v2 as cloudinary } from 'cloudinary';
+import { rateLimit, tooManyRequests, getClientIp } from '@/lib/rateLimit';
 
 // Configure Cloudinary
 cloudinary.config({
@@ -13,6 +14,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = rateLimit(`intake:${getClientIp(request)}`, 5, 600_000); // 5 / 10 min
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+
     const formData = await request.formData();
     
     // Backend validation for Client Information

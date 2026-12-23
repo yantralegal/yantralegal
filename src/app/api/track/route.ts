@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
+import { rateLimit, tooManyRequests, getClientIp } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = rateLimit(`track:${getClientIp(request)}`, 30, 60_000); // 30 / min
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+
     const { action } = await request.json();
     if (!action) {
       return NextResponse.json({ error: 'Action is required' }, { status: 400 });
