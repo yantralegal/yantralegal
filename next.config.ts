@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async rewrites() {
+    return [
+      // Extensionless URL for the email-signature logo → serves the PNG in /public
+      {
+        source: '/logo-manish',
+        destination: '/logo-manish.png',
+      },
+    ];
+  },
   async redirects() {
     return [
       {
